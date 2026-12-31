@@ -6,9 +6,15 @@ const bikeSchema = new mongoose.Schema({
         required: true,
         trim: true
     },
+    // Obligatorio en bicis, opcional en partes sueltas (lo valida el controlador)
     model: {
         type: String,
-        required: true,
+        trim: true
+    },
+    // Con valor: es una parte suelta (amortiguador, motor...) y no una bici completa.
+    // Comparte colección para tener el mismo historial, presupuestos y garantías.
+    component_type: {
+        type: String,
         trim: true
     },
     color: {

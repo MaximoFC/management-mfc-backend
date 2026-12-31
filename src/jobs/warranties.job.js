@@ -13,7 +13,7 @@ cron.schedule("0 0 * * *", async () => {
         const budgets = await Budget.find({ "services.warranty.status": "activa" })
             .populate({
                 path: "bike_id",
-                select: "brand model color serialNumber current_owner_id",
+                select: "brand model component_type color serialNumber current_owner_id",
                 populate: { path: "current_owner_id", select: "name surname" }
             });
 
@@ -29,6 +29,9 @@ cron.schedule("0 0 * * *", async () => {
                 console.warn(`Presupuesto ${budget._id} con datos incompletos (bicicleta o dueño faltante)`);
                 continue;
             }
+
+            const item = [bike.component_type ? `la parte ${bike.component_type}` : "la bicicleta", bike.brand, bike.model]
+                .filter(Boolean).join(" ");
 
             for (const service of budget.services) {
                 const warranty = service.warranty;
@@ -52,7 +55,7 @@ cron.schedule("0 0 * * *", async () => {
                             if (!check.completed && !check.notified && now >= oneWeekBefore && now < check.date) {
                                 notificationsToCreate.push({
                                     type: "reminder",
-                                    message_body: `El servicio de ${service.name} de la bicicleta ${bike.brand} ${bike.model} del cliente ${owner.name} ${owner.surname} necesita revisión de garantía en una semana.`,
+                                    message_body: `El servicio de ${service.name} de ${item} del cliente ${owner.name} ${owner.surname} necesita revisión de garantía en una semana.`,
                                     budget_id: budget._id,
                                     service_id: service.service_id,
                                 });

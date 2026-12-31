@@ -65,11 +65,14 @@ export const generateFormPdf = async (formData) => {
             },
 
             // --- Datos de la bicicleta ---
-            { text: "Datos de la Bicicleta", style: "sectionHeader", margin: [0, 10, 0, 5] },
+            { text: formData.bike?.component_type ? "Datos de la Parte" : "Datos de la Bicicleta", style: "sectionHeader", margin: [0, 10, 0, 5] },
             {
                 table: {
                     widths: ["*", "*"],
                     body: [
+                        ...(formData.bike?.component_type
+                            ? [[{ text: `Tipo: ${formData.bike.component_type}`, style: "infoBox", colSpan: 2 }, {}]]
+                            : []),
                         [
                             { text: `Marca: ${formData.bike?.brand || "-"}`, style: "infoBox" },
                             { text: `Modelo: ${formData.bike?.model || "-"}`, style: "infoBox" },
