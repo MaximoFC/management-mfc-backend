@@ -9,12 +9,14 @@ const normalizeSerial = (value) => {
     return serial || undefined;
 };
 
-const SERIAL_TAKEN = "Ya existe una bicicleta con ese número de serie";
+const SERIAL_TAKEN = "Ya existe una bicicleta o parte con ese número de serie";
 
 export const createBike = async (req, res) => {
     const { brand, model, current_owner_id } = req.body;
+    const component_type = req.body.component_type?.trim() || undefined;
 
-    if (!brand || !model || !current_owner_id) {
+    // Una parte suelta (component_type) puede no tener modelo
+    if (!brand || (!model && !component_type) || !current_owner_id) {
         return res.status(400).json({ error: "Missing required fields" });
     }
 
@@ -26,7 +28,7 @@ export const createBike = async (req, res) => {
 
         // Solo campos editables: el historial y el estado activo los maneja el sistema
         const { color } = req.body;
-        const bike = new Bike({ brand, model, color, serialNumber: normalizeSerial(req.body.serialNumber), current_owner_id });
+        const bike = new Bike({ brand, model, component_type, color, serialNumber: normalizeSerial(req.body.serialNumber), current_owner_id });
         await bike.save();
         res.status(201).json(bike);
     } catch (error) {
@@ -37,16 +39,25 @@ export const createBike = async (req, res) => {
     }
 };
 
-// Editar datos de una bici (marca, modelo, color, número de serie). El dueño se cambia con /transfer.
+// Editar datos de una bici o parte (tipo, marca, modelo, color, número de serie). El dueño se cambia con /transfer.
 export const updateBike = async (req, res) => {
     try {
-        const { brand, model, color } = req.body;
-        if (!brand?.trim() || !model?.trim()) {
+        const { brand, model, color, component_type } = req.body;
+        const current = await Bike.findById(req.params.id).select("component_type").lean();
+        if (!current) return res.status(404).json({ error: "Bike not found" });
+
+        // Una parte sigue siendo parte y una bici sigue siendo bici: solo se corrige el tipo
+        const isComponent = Boolean(current.component_type);
+        if (isComponent && (!brand?.trim() || !component_type?.trim())) {
+            return res.status(400).json({ error: "Tipo y marca son obligatorios" });
+        }
+        if (!isComponent && (!brand?.trim() || !model?.trim())) {
             return res.status(400).json({ error: "Marca y modelo son obligatorios" });
         }
 
         const serialNumber = normalizeSerial(req.body.serialNumber);
-        const update = { $set: { brand: brand.trim(), model: model.trim(), color: color?.trim() || "" } };
+        const update = { $set: { brand: brand.trim(), model: model?.trim() || "", color: color?.trim() || "" } };
+        if (isComponent) update.$set.component_type = component_type.trim();
         if (serialNumber) update.$set.serialNumber = serialNumber;
         else update.$unset = { serialNumber: "" };
 
@@ -138,7 +149,7 @@ export const getBikeBudgets = async (req, res) => {
         const { bikeId } = req.params;
 
         const budgets = await Budget.find({ bike_id: bikeId })
-            .populate("bike_id", "brand model color serialNumber")
+            .populate("bike_id", "brand model component_type color serialNumber")
             .populate("employee_id", "name surname")
             .sort({ createdAt: -1 })
             .lean();

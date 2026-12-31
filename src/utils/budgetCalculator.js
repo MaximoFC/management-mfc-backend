@@ -16,7 +16,9 @@ export function calculateBudget({
 
     // REPUESTOS
     const parts = bikepartsInput.map((item) => {
-        const existing = existingBudget?.parts?.find(
+        // Sin bikepart_id: repuesto por única vez, los datos vienen del presupuesto
+        const isOneOff = !item.bikepart_id;
+        const existing = !isOneOff && existingBudget?.parts?.find(
             (p) =>
             String(p.bikepart_id?._id || p.bikepart_id) ===
             String(item.bikepart_id)
@@ -26,7 +28,18 @@ export function calculateBudget({
         let currency;
         let description;
 
-        if (existing) {
+        if (isOneOff) {
+            description = String(item.description ?? "").trim();
+            unit_price = item.unit_price;
+            currency = item.currency ?? "ARS";
+            if (!description) throw badRequest("Falta la descripción de un repuesto");
+            if (!Number.isFinite(unit_price) || unit_price < 0) {
+                throw badRequest(`Precio inválido para ${description}`);
+            }
+            if (!["ARS", "USD"].includes(currency)) {
+                throw badRequest(`Moneda inválida para ${description}`);
+            }
+        } else if (existing) {
             // SNAPSHOT
             unit_price = existing.unit_price;
             currency = existing.currency;
@@ -65,7 +78,7 @@ export function calculateBudget({
         else total_usd += subtotal;
         
         return {
-            bikepart_id: item.bikepart_id,
+            bikepart_id: item.bikepart_id || undefined,
             description,
             unit_price,
             currency,

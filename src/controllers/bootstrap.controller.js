@@ -10,7 +10,7 @@ export const getDashboardSummary = async (req, res) => {
         lastMonth.setMonth(lastMonth.getMonth() - 1);
         const bikeWithOwner = {
             path: "bike_id",
-            select: "brand model color serialNumber current_owner_id",
+            select: "brand model component_type color serialNumber current_owner_id",
             populate: { path: "current_owner_id", select: "name surname" }
         };
 

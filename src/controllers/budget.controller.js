@@ -32,7 +32,7 @@ const sendError = (res, err, context) => {
 const populateDetail = (query) => query
   .populate({
     path: "bike_id",
-    select: "brand model color serialNumber current_owner_id",
+    select: "brand model component_type color serialNumber current_owner_id",
     populate: { path: "current_owner_id", select: "name surname mobileNum" }
   })
   .populate('employee_id', 'name surname')
@@ -43,6 +43,7 @@ const populateDetail = (query) => query
 const groupParts = (parts) => {
   const map = new Map();
   for (const p of parts) {
+    if (!p.bikepart_id) continue; // repuesto por única vez: no mueve stock
     const id = String(p.bikepart_id?._id || p.bikepart_id);
     map.set(id, (map.get(id) || 0) + Number(p.amount || 0));
   }
@@ -108,7 +109,7 @@ export const createBudget = async (req, res) => {
     const [dollarRate, activeWarranties, partsDocs, servicesDocs] = await Promise.all([
       getDollarBlueRate(),
       findActiveWarranties(bike_id),
-      Promise.all(bikeparts.map(p => BikePart.findById(p.bikepart_id).lean())),
+      Promise.all(bikeparts.filter(p => p.bikepart_id).map(p => BikePart.findById(p.bikepart_id).lean())),
       Promise.all(services.map(s => Service.findById(s.service_id).lean()))
     ]);
 
@@ -150,7 +151,7 @@ export const getAllBudgets = async (req, res) => {
     const budgets = await Budget.find(states?.length ? { state: { $in: states } } : {})
       .populate({
         path: 'bike_id',
-        select: 'brand model color serialNumber current_owner_id',
+        select: 'brand model component_type color serialNumber current_owner_id',
         populate: { path: 'current_owner_id', select: 'name surname mobileNum' }
       })
       .populate('employee_id', 'name surname')
@@ -349,7 +350,7 @@ export const getAllBudgetsOfClient = async (req, res) => {
 
     const bikeIds = bikes.map(b => b._id);
     const budgets = await Budget.find({ bike_id: { $in: bikeIds } })
-      .populate('bike_id', 'brand model color serialNumber')
+      .populate('bike_id', 'brand model component_type color serialNumber')
       .populate('employee_id', 'name surname')
       .sort({ createdAt: -1 })
       .lean();
@@ -387,7 +388,7 @@ export const getActiveWarranties = async (req, res) => {
     const budgets = await Budget.find(query)
       .populate({
         path: "bike_id",
-        select: "brand model color serialNumber current_owner_id",
+        select: "brand model component_type color serialNumber current_owner_id",
         populate: { path: "current_owner_id", select: "name surname mobileNum" }
       })
       .populate("services.service_id", "name description")
@@ -415,7 +416,7 @@ export const updateBudgetItems = async (req, res) => {
     }
 
     const [partsDocs, servicesDocs] = await Promise.all([
-      Promise.all(bikeparts.map((p) => BikePart.findById(p.bikepart_id).lean())),
+      Promise.all(bikeparts.filter((p) => p.bikepart_id).map((p) => BikePart.findById(p.bikepart_id).lean())),
       Promise.all(services.map((s) => Service.findById(s.service_id).lean()))
     ]);
 

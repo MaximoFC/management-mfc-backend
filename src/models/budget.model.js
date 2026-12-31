@@ -53,6 +53,7 @@ const budgetSchema = new mongoose.Schema({
   days_of_stay: Number,
   parts: [
     {
+      // Sin bikepart_id: repuesto por única vez, no existe en el inventario ni mueve stock
       bikepart_id: { type: mongoose.Schema.Types.ObjectId, ref: 'BikePart' },
       description: String,           
       unit_price: Number,

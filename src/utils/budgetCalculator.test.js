@@ -50,3 +50,29 @@ test("rechaza servicios repetidos y repuestos USD sin precio", () => {
   assert.throws(() => calculateBudget({ bikepartsInput: [{ bikepart_id: "p3", amount: 1 }],
     partsDocs: [{ _id: "p3", description: "Viejo", pricing_currency: "USD" }], dollarRate: 1000 }), /sin precio/);
 });
+
+test("repuesto por única vez usa los datos del presupuesto y convive con el inventario", () => {
+  const r = calculateBudget({
+    bikepartsInput: [
+      { bikepart_id: "p1", amount: 1 },
+      { description: " Retén Fox ", unit_price: 12000, amount: 2 },
+      { description: "Botella", unit_price: 5, currency: "USD", amount: 1 }
+    ],
+    partsDocs: [partArs],
+    // Un ítem sin bikepart_id ya guardado no debe pisar al que llega
+    existingBudget: { parts: [{ description: "Otro", unit_price: 1, currency: "ARS" }], services: [] },
+    dollarRate: 1000
+  });
+  assert.equal(r.total_ars, 8000 + 24000 + 5000);
+  assert.deepEqual(r.parts[1], {
+    bikepart_id: undefined, description: "Retén Fox", unit_price: 12000, currency: "ARS", amount: 2, subtotal: 24000
+  });
+});
+
+test("rechaza repuestos por única vez incompletos", () => {
+  const calc = (item) => () => calculateBudget({ bikepartsInput: [{ amount: 1, ...item }], dollarRate: 1000 });
+  assert.throws(calc({ unit_price: 10 }), /descripción/);
+  assert.throws(calc({ description: "X" }), /Precio/);
+  assert.throws(calc({ description: "X", unit_price: -1 }), /Precio/);
+  assert.throws(calc({ description: "X", unit_price: 1, currency: "EUR" }), /Moneda/);
+});
